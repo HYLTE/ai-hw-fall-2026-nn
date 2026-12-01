@@ -5,12 +5,15 @@ description = "Transformer encoder for MNIST classification"
 requires-python = ">=3.10"
 dependencies = ["torch", "torchvision"]
 
-# CPU-only PyTorch wheels (no GPU on this machine).
+# CUDA 13.0 PyTorch wheels (need NVIDIA driver >= 580).
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+
 [tool.uv.sources]
-torch = [{ index = "pytorch-cpu" }]
-torchvision = [{ index = "pytorch-cpu" }]
+torch = [{ index = "pytorch-cu130" }]
+torchvision = [{ index = "pytorch-cu130" }]
 
 [[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
 explicit = true
