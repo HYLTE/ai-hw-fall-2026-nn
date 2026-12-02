@@ -14,13 +14,14 @@ def noam_lr(step, d_model, warmup):
     return d_model ** -0.5 * min(step ** -0.5, step * warmup ** -1.5)
 
 
-def run_epoch(model, loader, loss_fn, optimizer=None, scheduler=None):
+def run_epoch(model, loader, loss_fn, device, optimizer=None, scheduler=None):
     """One pass over `loader`; trains if an optimizer is given. Returns (mean loss, accuracy)."""
     training = optimizer is not None
     model.train(training)
     total_loss = correct = n = 0
     with torch.set_grad_enabled(training):
         for x, y in loader:
+            x, y = x.to(device), y.to(device)
             logits = model(x)
             loss = loss_fn(logits, y)
             if training:
@@ -47,6 +48,7 @@ def main():
     p.add_argument("--layers", type=int, default=4)
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--out", default="runs/best.pt")
     args = p.parse_args()
 
@@ -55,8 +57,8 @@ def main():
 
     config = dict(patch=args.patch, d_model=args.d_model, h=args.heads, d_ff=args.d_ff,
                   n_layers=args.layers, dropout=args.dropout)
-    model = TransformerClassifier(**config)
-    print(f"parameters: {sum(p.numel() for p in model.parameters()):,}")
+    model = TransformerClassifier(**config).to(args.device)  # init on CPU RNG, then move
+    print(f"device: {args.device}  parameters: {sum(p.numel() for p in model.parameters()):,}")
 
     # Adam(beta1=0.9, beta2=0.98, eps=1e-9); base lr 1.0 so the schedule sets the actual rate.
     optimizer = torch.optim.Adam(model.parameters(), lr=1.0, betas=(0.9, 0.98), eps=1e-9)
@@ -67,8 +69,8 @@ def main():
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     best_acc = 0.0
     for epoch in range(1, args.epochs + 1):
-        train_loss, train_acc = run_epoch(model, train_loader, loss_fn, optimizer, scheduler)
-        val_loss, val_acc = run_epoch(model, val_loader, loss_fn)
+        train_loss, train_acc = run_epoch(model, train_loader, loss_fn, args.device, optimizer, scheduler)
+        val_loss, val_acc = run_epoch(model, val_loader, loss_fn, args.device)
         print(f"epoch {epoch:2d}  lr {scheduler.get_last_lr()[0]:.2e}  "
               f"train loss {train_loss:.4f} acc {train_acc:.4f}  "
               f"val loss {val_loss:.4f} acc {val_acc:.4f}", flush=True)

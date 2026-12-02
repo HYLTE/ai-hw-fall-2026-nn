@@ -44,20 +44,23 @@ def main():
     p.add_argument("--n", type=int, default=10000, help="attack the first n test images")
     p.add_argument("--batch-size", type=int, default=500)
     p.add_argument("--seed", type=int, default=0)  # PGD random start
-    p.add_argument("--out-dir", default="results")
+    p.add_argument("--out-dir", help="default: results (CPU) or results-cuda (CUDA)")
+    p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args()
+    args.out_dir = args.out_dir or ("results-cuda" if args.device.startswith("cuda") else "results")
 
     torch.manual_seed(args.seed)
-    ckpt = torch.load(args.ckpt)
+    ckpt = torch.load(args.ckpt, map_location=args.device)
     net = TransformerClassifier(**ckpt["config"])
     net.load_state_dict(ckpt["state_dict"])
     # Normalization becomes the first layer, so attacks work on [0, 1] pixels and eps is in pixel units.
-    model = nn.Sequential(Normalize((MEAN,), (STD,)), net).eval().requires_grad_(False)
+    model = nn.Sequential(Normalize((MEAN,), (STD,)), net).to(args.device).eval().requires_grad_(False)
 
     x, y = load_mnist("data", train=False, normalize=False).tensors
-    x, y = x[:args.n], y[:args.n]
+    x, y = x[:args.n].to(args.device), y[:args.n].to(args.device)
     correct = predict(model, x) == y
     n_correct = correct.sum().item()
+    print(f"device: {args.device}")
     print(f"recognition rate before attacks: {n_correct / len(y):.4f}", flush=True)
 
     asr, robust_acc, examples = {}, {}, {}
@@ -77,7 +80,7 @@ def main():
 
     os.makedirs(args.out_dir, exist_ok=True)
     rows = {"clean": x[:8], **examples}  # figure rows, top to bottom
-    save_image(torch.cat(list(rows.values())), os.path.join(args.out_dir, "adversarial_examples.png"),
+    save_image(torch.cat(list(rows.values())).cpu(), os.path.join(args.out_dir, "adversarial_examples.png"),
                nrow=8, padding=2, pad_value=0.5)
 
     lines = [

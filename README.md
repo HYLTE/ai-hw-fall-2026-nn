@@ -15,10 +15,14 @@ final state is classified.
 uv sync
 source .venv/bin/activate
 python train.py      # best checkpoint by val accuracy -> runs/best.pt
-python evaluate.py   # test accuracy, confusion matrix -> results/results.md
+python evaluate.py   # test accuracy, confusion matrix -> results{,-cuda}/results.md
 ```
 
-Results: [results/results.md](results/results.md)
+Every script runs on CUDA when available and takes `--device cpu|cuda` to choose.
+Reports go to `results/` on CPU and `results-cuda/` on CUDA (`--out-dir` overrides).
+Dependencies are CUDA 13.0 PyTorch wheels for Linux (NVIDIA driver >= 580).
+
+Results: [CPU](results/results.md), [CUDA](results-cuda/results.md)
 
 ## Adversarial attacks
 
@@ -30,7 +34,7 @@ classified test images that the attack makes misclassified.
 - `attack_eval.py`: ε sweep over the test set, ASR and accuracy under attack, example images
 
 ```sh
-python attack_eval.py   # ~40 min on CPU; --n 1000 for a quick run -> results/attacks.md
+python attack_eval.py   # ~1 min on GPU, ~40 min on CPU; --n 1000 for a quick run -> results{,-cuda}/attacks.md
 ```
 
-Results: [results/attacks.md](results/attacks.md)
+Results: [CPU](results/attacks.md), [CUDA](results-cuda/attacks.md)

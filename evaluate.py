@@ -13,17 +13,19 @@ from model import TransformerClassifier
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--ckpt", default="runs/best.pt")
-    p.add_argument("--out-dir", default="results")
+    p.add_argument("--out-dir", help="default: results (CPU) or results-cuda (CUDA)")
+    p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args()
+    args.out_dir = args.out_dir or ("results-cuda" if args.device.startswith("cuda") else "results")
 
-    ckpt = torch.load(args.ckpt)
+    ckpt = torch.load(args.ckpt, map_location=args.device)
     model = TransformerClassifier(**ckpt["config"])
     model.load_state_dict(ckpt["state_dict"])
-    model.eval()
+    model.to(args.device).eval()
 
     test = load_mnist("data", train=False)
     x, y = test.tensors
-    pred = torch.cat([model(xb).argmax(dim=1) for xb in x.split(1000)])
+    pred = torch.cat([model(xb.to(args.device)).argmax(dim=1).cpu() for xb in x.split(1000)])
     errors = (pred != y).sum().item()
     # Confusion matrix: rows = true digit, columns = predicted digit.
     confusion = torch.bincount(y * 10 + pred, minlength=100).view(10, 10)
