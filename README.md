@@ -38,3 +38,8 @@ python attack_eval.py   # ~1 min on GPU, ~40 min on CPU; --n 1000 for a quick ru
 ```
 
 Results: [CPU](results/attacks.md), [CUDA](results-cuda/attacks.md)
+
+## Mini research project: adversarial training and interpretability
+
+Does adversarial training make a ViT's attention and gradients more interpretable (CIFAR-10)?
+Slides and how to run: [MRP/README.md](MRP/README.md)

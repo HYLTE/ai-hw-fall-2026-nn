@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Does Adversarial Training Make a ViT More Interpretable?</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  :root { --text: #191919; --text-2: #5c5c5c; --tint: #f4f6f9; --accent: #1757ac; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: var(--text);
+               font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
+  .slide { width: 13.333in; height: 7.5in; padding: 0.55in 0.8in 0.45in; position: relative;
+           break-after: page; overflow: hidden; display: flex; flex-direction: column; }
+  .slide:last-child { break-after: auto; }
+  .kicker { font-size: 14pt; color: var(--accent); font-weight: bold; letter-spacing: 0.06em;
+            text-transform: uppercase; margin: 0 0 6pt; }
+  h1 { font-size: 29pt; margin: 0 0 24pt; line-height: 1.15; }
+  p, li { font-size: 20pt; line-height: 1.4; }
+  p { margin: 0 0 12pt; }
+  ul { margin: 0; padding-left: 28pt; }
+  li { margin-bottom: 16pt; }
+  a { color: var(--accent); text-decoration: none; }
+  .muted { color: var(--text-2); }
+  .cite { font-size: 14pt; color: var(--text-2); }
+  .page { position: absolute; right: 0.8in; bottom: 0.25in; font-size: 11pt; color: var(--text-2); }
+
+  /* tl;dr rows */
+  .row { display: flex; gap: 0.35in; align-items: baseline; margin-bottom: 26pt; }
+  .row .label { flex: 0 0 2.1in; font-size: 18pt; font-weight: bold; color: var(--accent); }
+  .row p { margin: 0; font-size: 21pt; }
+
+  /* approach cards */
+  .cards { display: flex; gap: 0.3in; height: 4.55in; }
+  .card { flex: 1; background: var(--tint); border-radius: 10pt; padding: 22pt 22pt 18pt;
+          display: flex; flex-direction: column; }
+  .card h2 { font-size: 19pt; color: var(--accent); margin: 0 0 14pt; }
+  .card p { font-size: 16.5pt; line-height: 1.35; margin: 0 0 10pt; }
+  .card .cite { font-size: 12pt; margin-top: auto; margin-bottom: 0; }
+
+  .figure { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: flex-start; }
+  .figure img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .note { font-size: 14pt; color: var(--text-2); text-align: center; margin: 6pt 0 0; }
+
+  /* related work table */
+  .rw { display: grid; grid-template-columns: 6.1in 1fr; column-gap: 0.35in; }
+  .rw > div { padding: 10pt 0; border-bottom: 1px solid #dde2ea; font-size: 15.5pt; line-height: 1.32; }
+  .rw .h { font-size: 13pt; font-weight: bold; color: var(--text-2); text-transform: uppercase;
+           letter-spacing: 0.05em; padding-top: 0; border-bottom: 2px solid var(--accent); }
+  .rw .paper b { display: block; }
+  .rw .paper .cite { font-size: 12pt; }
+  .title-slide { justify-content: center; padding-left: 1.1in;
+                 background: linear-gradient(90deg, var(--accent) 0 0.22in, #fff 0.22in); }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide title-slide">
+  <p class="kicker">Mini Research Project</p>
+  <h1 style="font-size:38pt; max-width:10.8in">Does Adversarial Training Make a Vision Transformer More Interpretable?</h1>
+  <p class="muted" style="font-size:18pt">Haoyan Lin · MSCS 2201 Artificial Intelligence · Fall 2026</p>
+  <p style="font-size:16pt"><a href="https://github.com/HYLTE/ai-hw-fall-2026-nn/tree/main/MRP">github.com/HYLTE/ai-hw-fall-2026-nn/tree/main/MRP</a></p>
+</section>
+
+<!-- 2. tl;dr -->
+<section class="slide">
+  <p class="kicker">tl;dr</p>
+  <h1 style="margin-bottom:40pt">Nicer maps, no better than a center guess</h1>
+  <div class="row"><span class="label">Motivation</span>
+    <p>Adversarially trained models are known for cleaner, more human-like explanations.
+      Are they also more trustworthy?</p></div>
+  <div class="row"><span class="label">Idea</span>
+    <p>Train a standard and an adversarially trained ViT on CIFAR-10,
+      then compare their gradient and attention maps.</p></div>
+  <div class="row"><span class="label">Result</span>
+    <p>Robust maps are <b>more stable</b> and <b>agree more</b>, but on a deletion test
+      <b>none beats a fixed center baseline</b>.</p></div>
+  <div class="page">2</div>
+</section>
+
+<!-- 3. Related work -->
+<section class="slide">
+  <p class="kicker">Related work</p>
+  <h1 style="margin-bottom:18pt">What we build on</h1>
+  <div class="rw">
+    <div class="h">Paper</div><div class="h">What it says</div>
+
+    <div class="paper"><b>Robustness May Be at Odds with Accuracy</b>
+      <span class="cite">Tsipras et al., ICLR 2019 · <a href="https://arxiv.org/abs/1805.12152">arXiv 1805.12152</a></span></div>
+    <div>Adversarially trained models have gradients that look like the object.</div>
+
+    <div class="paper"><b>SmoothGrad: Removing Noise by Adding Noise</b>
+      <span class="cite">Smilkov et al., 2017 · <a href="https://arxiv.org/abs/1706.03825">arXiv 1706.03825</a></span></div>
+    <div>Averaging gradients over noisy copies of the image gives cleaner maps.</div>
+
+    <div class="paper"><b>Quantifying Attention Flow in Transformers</b>
+      <span class="cite">Abnar &amp; Zuidema, ACL 2020 · <a href="https://arxiv.org/abs/2005.00928">arXiv 2005.00928</a></span></div>
+    <div>Attention rollout traces a transformer's attention back to its input.</div>
+
+    <div class="paper"><b>Attention is not Explanation</b>
+      <span class="cite">Jain &amp; Wallace, NAACL 2019 · <a href="https://arxiv.org/abs/1902.10186">arXiv 1902.10186</a></span></div>
+    <div>Attention often disagrees with gradient importance, so it may not explain a prediction.</div>
+
+    <div class="paper"><b>RISE: Randomized Input Sampling for Explanation of Black-box Models</b>
+      <span class="cite">Petsiuk et al., BMVC 2018 · <a href="https://arxiv.org/abs/1806.07421">arXiv 1806.07421</a></span></div>
+    <div>Deletion test: remove the top-ranked pixels first; a good map makes the prediction drop fast.</div>
+  </div>
+  <div class="page">3</div>
+</section>
+
+<!-- 4. Approach -->
+<section class="slide">
+  <p class="kicker">Approach</p>
+  <h1>Two models, three explanations, one baseline</h1>
+  <div class="cards">
+    <div class="card">
+      <h2>1 · Train</h2>
+      <p>Same small ViT and recipe, CIFAR-10</p>
+      <p><b>Standard</b><br>85% clean · 0% attacked</p>
+      <p><b>Adversarial (PGD)</b><br>73% clean · 34% attacked</p>
+      <p class="muted" style="font-size:13pt; white-space:nowrap">attacked: PGD-20, ε = 8/255</p>
+      <p class="cite"><a href="https://arxiv.org/abs/2010.11929">ViT</a> · <a href="https://arxiv.org/abs/1706.06083">PGD training</a> ·
+        <a href="https://www.cs.toronto.edu/~kriz/cifar.html">CIFAR-10</a></p>
+    </div>
+    <div class="card">
+      <h2>2 · Explain</h2>
+      <p>Gradient</p>
+      <p>SmoothGrad</p>
+      <p>Attention rollout</p>
+      <p><b>Baseline:</b> a fixed map that ranks patches by distance to the center</p>
+      <p class="cite"><a href="https://arxiv.org/abs/1312.6034">Gradient</a> · <a href="https://arxiv.org/abs/1706.03825">SmoothGrad</a> ·
+        <a href="https://arxiv.org/abs/2005.00928">Rollout</a></p>
+    </div>
+    <div class="card">
+      <h2>3 · Measure</h2>
+      <p><b>Stable?</b> Same map after an attack</p>
+      <p><b>Agree?</b> Attention vs. gradient</p>
+      <p><b>Deletion test:</b> gray out top patches first. Faster drop than random?</p>
+      <p class="cite"><a href="https://arxiv.org/abs/1806.07421">Deletion test</a></p>
+    </div>
+  </div>
+  <div class="page">4</div>
+</section>
+
+<!-- 5. Result 1 -->
+<section class="slide">
+  <p class="kicker">Result 1 · example maps</p>
+  <h1 style="margin-bottom:12pt">Maps hit the object… so does the center</h1>
+  <div class="figure"><img src="../results/fig1_maps.png" alt="Example explanation maps"></div>
+  <p class="note">Each image is split into 64 patches (8×8).<br>Each map shows its top 25%: the 16 patches with the highest scores.</p>
+  <div class="page">5</div>
+</section>
+
+<!-- 6. Result 2 -->
+<section class="slide">
+  <p class="kicker">Result 2 · stability and agreement</p>
+  <h1 style="margin-bottom:12pt">Robust maps are more stable and agree more</h1>
+  <div class="figure"><img src="../results/fig3_agreement_stability.png" alt="Agreement and stability chart"></div>
+  <div class="page">6</div>
+</section>
+
+<!-- 7. Result 3 -->
+<section class="slide">
+  <p class="kicker">Result 3 · deletion test</p>
+  <h1 style="margin-bottom:12pt">No map beats the fixed center guess</h1>
+  <div class="figure"><img src="../results/fig2_deletion.png" alt="Deletion test bar chart"></div>
+  <p class="note">Gray out patches from each map's highest score down, and watch the model's confidence fall.<br>
+    Bars compare each map with random. Compare within a model (the robust one reacts less to gray).</p>
+  <div class="page">7</div>
+</section>
+
+<!-- 8. Takeaway + code -->
+<section class="slide title-slide">
+  <p class="kicker">Takeaway</p>
+  <h1 style="font-size:36pt; max-width:10.8in">Nicer-looking maps don't beat a fixed center guess</h1>
+  <p style="max-width:10.5in">Adversarial training makes explanations more stable and more consistent,
+    but on the deletion test none beats the center baseline. Check explanations against simple baselines, not by eye.</p>
+  <p class="muted" style="font-size:14.5pt; margin-top:6pt">Limitations: one seed, one ε, 32×32 images, one deletion test.</p>
+  <p style="margin-top:26pt"><b>Code:</b> <a href="https://github.com/HYLTE/ai-hw-fall-2026-nn/tree/main/MRP">github.com/HYLTE/ai-hw-fall-2026-nn/tree/main/MRP</a></p>
+</section>
+
+</body>
+</html>
