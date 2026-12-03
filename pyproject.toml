@@ -1,9 +1,13 @@
 [project]
 name = "mnist-transformer"
 version = "0.1.0"
-description = "Transformer encoder for MNIST classification"
+description = "Transformer encoder for MNIST, plus a CIFAR-10 adversarial-training interpretability project"
 requires-python = ">=3.10"
-dependencies = ["torch", "torchvision"]
+dependencies = [
+    "matplotlib",
+    "torch",
+    "torchvision",
+]
 
 # CUDA 13.0 PyTorch wheels (need NVIDIA driver >= 580).
 [tool.uv]
