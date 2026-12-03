@@ -9,10 +9,14 @@ import torch
 from torch import nn
 
 
+def attention_weights(q, k):
+    """softmax(Q K^T / sqrt(d_k)).  Shapes: (..., seq, d_k) -> (..., seq, seq)."""
+    return (q @ k.transpose(-2, -1) / math.sqrt(q.size(-1))).softmax(dim=-1)
+
+
 def scaled_dot_product_attention(q, k, v):
     """Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V.  Shapes: (..., seq, d_k)."""
-    scores = q @ k.transpose(-2, -1) / math.sqrt(q.size(-1))
-    return scores.softmax(dim=-1) @ v
+    return attention_weights(q, k) @ v
 
 
 class MultiHeadAttention(nn.Module):
@@ -37,7 +41,9 @@ class MultiHeadAttention(nn.Module):
         # Project, then split into heads: (b, seq, d_model) -> (b, h, seq, d_k).
         q, k, v = (w(x).view(b, -1, self.h, self.d_k).transpose(1, 2)
                    for w, x in ((self.w_q, q), (self.w_k, k), (self.w_v, v)))
-        x = scaled_dot_product_attention(q, k, v)
+        # Keep the weights of the last forward pass (b, h, seq, seq) for attention visualization.
+        self.attn = attention_weights(q, k)
+        x = self.attn @ v
         # Concatenate heads: (b, h, seq, d_k) -> (b, seq, d_model).
         x = x.transpose(1, 2).reshape(b, -1, self.h * self.d_k)
         return self.w_o(x)
@@ -81,9 +87,10 @@ def sinusoidal_positional_encoding(n_pos, d_model):
 
 
 def patchify(x, p):
-    """(b, 1, H, W) -> (b, (H/p)(W/p), p*p): non-overlapping p x p patches in row-major order."""
-    x = x.unfold(2, p, p).unfold(3, p, p)  # (b, 1, H/p, W/p, p, p)
-    return x.reshape(x.size(0), -1, p * p)
+    """(b, C, H, W) -> (b, (H/p)(W/p), C*p*p): non-overlapping p x p patches in row-major order."""
+    b, c = x.shape[:2]
+    x = x.unfold(2, p, p).unfold(3, p, p)  # (b, C, H/p, W/p, p, p)
+    return x.permute(0, 2, 3, 1, 4, 5).reshape(b, -1, c * p * p)
 
 
 class TransformerClassifier(nn.Module):
@@ -91,11 +98,11 @@ class TransformerClassifier(nn.Module):
     -> N encoder layers -> linear classifier on [CLS]."""
 
     def __init__(self, img_size=28, patch=4, d_model=64, h=4, d_ff=256, n_layers=4,
-                 dropout=0.1, n_classes=10):
+                 dropout=0.1, n_classes=10, in_ch=1):
         super().__init__()
         self.patch = patch
         n_tokens = (img_size // patch) ** 2 + 1  # patches + [CLS]
-        self.embed = nn.Linear(patch * patch, d_model)
+        self.embed = nn.Linear(in_ch * patch * patch, d_model)
         self.cls = nn.Parameter(torch.zeros(1, 1, d_model))
         self.register_buffer("pe", sinusoidal_positional_encoding(n_tokens, d_model))
         self.dropout = nn.Dropout(dropout)  # applied to embeddings + positional encodings
